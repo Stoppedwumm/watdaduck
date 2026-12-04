@@ -126,3 +126,9 @@ npm run dev
 ```
 
 Tests cover the full round state machine, authority checks, settings validation, hidden player tokens, anonymous playback, fixed short-clip timing, prompt/submission timeouts, late downloads, spectator eligibility, reconnect snapshots, host transfer, URL parsing, public-IP checks, proxy denial and downloader failure fallback. The socket integration test starts a real server with multiple clients. The browser smoke test uses a generated two-second MP4 and English desktop / German phone sessions to verify settings, the complete round, TV-only autoplay, fixed looping, rejoin during playback, voting and leaving. GitHub Actions runs the checks and browser test on Node 22 and uploads screenshots. Live third-party platform availability is not exercised by the fixture-based tests.
+
+## Optional narrated tutorial
+
+Choose **How to play / Spielanleitung** on the home screen, in the lobby or between rounds. This opens an eight-slide presentation using the supplied German narration and timed speaker-labelled subtitles. It never starts automatically. Play/pause, chapter buttons, previous/next, a seek bar, captions and a skip/close control let players watch or read at their own pace. The slides are available in English and German; the supplied audio and captions remain German.
+
+The tutorial is local to the device and does not change or pause a room. It closes and stops the audio when a round starts, and can be reopened between rounds. The audio is bundled in `public/assets/tutorial-de.mp3`, with the original transcript in `tutorial-de.srt`; `public/tutorial-data.json` defines slide timings, bilingual slide content and captions. The original comedic narration is preserved, while the slides show the supported platforms and the current rule that the Memeinator cannot submit a meme.

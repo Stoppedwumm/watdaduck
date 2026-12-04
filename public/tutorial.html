@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>whatdaduck — How to play</title>
+    <link rel="stylesheet" href="/tutorial.css" />
+    <script type="module" src="/tutorial.js"></script>
+  </head>
+  <body>
+    <div class="tutorial-shell">
+      <header class="tutorial-header">
+        <span class="wordmark">whatda<span>duck</span></span
+        ><span id="narration-label"></span
+        ><button id="exit" type="button">Skip tutorial</button>
+      </header>
+      <main id="slide" aria-live="polite" aria-atomic="true">
+        <p>Loading / Wird geladen…</p>
+      </main>
+      <section class="caption-panel" aria-label="Subtitles / Untertitel">
+        <span id="speaker"></span>
+        <p id="caption"></p>
+      </section>
+      <footer>
+        <nav id="chapters" aria-label="Slides / Folien"></nav>
+        <div class="transport">
+          <button id="previous" type="button" disabled>Previous</button
+          ><button id="play" class="primary" type="button" disabled>
+            Start tutorial</button
+          ><button id="next" type="button" disabled>Next</button
+          ><span id="counter"></span
+          ><button id="captions" type="button" aria-pressed="true">CC</button
+          ><button id="done" class="primary" type="button" hidden>
+            Let’s play
+          </button>
+        </div>
+        <div class="timeline">
+          <span id="elapsed">0:00</span
+          ><input
+            id="seek"
+            type="range"
+            min="0"
+            max="90"
+            value="0"
+            step="0.01"
+            aria-label="Playback position"
+          /><span id="duration">1:30</span>
+        </div>
+        <p class="reading-note" id="reading-note"></p>
+      </footer>
+    </div>
+    <audio id="narration" preload="metadata"></audio>
+  </body>
+</html>

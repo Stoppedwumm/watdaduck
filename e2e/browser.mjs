@@ -59,10 +59,12 @@ try {
   const hostContext = await browser.newContext({
       viewport: { width: 1440, height: 1050 },
       locale: "en-GB",
+      reducedMotion: "reduce",
     }),
     phoneContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
       locale: "de-DE",
+      reducedMotion: "reduce",
     });
   const host = await hostContext.newPage(),
     phone = await phoneContext.newPage(),
@@ -76,6 +78,109 @@ try {
     path: "artifacts/whatdaduck-landing.png",
     fullPage: true,
   });
+  // Optional narrated presentation: no automatic playback or room creation.
+  await host.locator("#open-tutorial").click();
+  const tutorial = host.frameLocator("#tutorial-frame-slot iframe");
+  await tutorial.locator("#play:not([disabled])").waitFor();
+  assert.equal(
+    await tutorial.locator("#narration").evaluate((a) => a.paused),
+    true,
+  );
+  assert.equal(app.game.rooms.size, 0);
+  await host.screenshot({
+    path: "artifacts/tutorial-cover.png",
+    fullPage: true,
+  });
+  await tutorial.locator("#play").click();
+  await tutorial.locator("#narration").evaluate(
+    (a) =>
+      new Promise((resolve) => {
+        if (!a.paused) resolve();
+        else a.addEventListener("play", resolve, { once: true });
+      }),
+  );
+  await tutorial.locator("#play").click();
+  assert.equal(
+    await tutorial.locator("#narration").evaluate((a) => a.paused),
+    true,
+  );
+  await tutorial.locator('[data-slide="4"]').click();
+  await tutorial.locator(".slide-prompt").waitFor();
+  assert.equal(await tutorial.locator("#speaker").textContent(), "?");
+  await host.screenshot({
+    path: "artifacts/tutorial-prompt.png",
+    fullPage: true,
+  });
+  await tutorial.locator("#captions").click();
+  assert.equal(
+    await tutorial
+      .locator(".caption-panel")
+      .evaluate((el) => getComputedStyle(el).visibility),
+    "hidden",
+  );
+  await tutorial.locator("#captions").click();
+  await tutorial.locator("#next").click();
+  await tutorial.locator(".slide-submit").waitFor();
+  await tutorial.locator("#previous").click();
+  await tutorial.locator(".slide-prompt").waitFor();
+  await tutorial.locator("#exit").click();
+  await host.locator("#tutorial-dialog").waitFor({ state: "hidden" });
+  assert.equal(await host.locator("#tutorial-frame-slot iframe").count(), 0);
+  assert.equal(app.game.rooms.size, 0);
+  await host.locator("#open-tutorial").click();
+  const reopened = host.frameLocator("#tutorial-frame-slot iframe");
+  await reopened.locator(".slide-welcome").waitFor();
+  await reopened.locator("#exit").click();
+  await phone.goto(url);
+  await phone.evaluate(() => document.fonts.ready);
+  assert.equal(
+    await phone.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    true,
+  );
+  await phone.locator("#open-tutorial").click();
+  const german = phone.frameLocator("#tutorial-frame-slot iframe");
+  await german.locator(".slide-welcome").waitFor();
+  assert.match(
+    await german.locator("#reading-note").textContent(),
+    /deinem Tempo/,
+  );
+  await german.locator('[data-slide="2"]').click();
+  await german.locator(".slide-crown").waitFor();
+  assert.match(
+    await german.locator(".rule-note").textContent(),
+    /kein Meme abgeben/,
+  );
+  assert.equal(
+    await german
+      .locator("body")
+      .evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    true,
+  );
+  await phone.screenshot({
+    path: "artifacts/tutorial-mobile.png",
+    fullPage: true,
+  });
+  // Read every chapter without narration, including the final rule summary.
+  for (let i = 0; i < 8; i++) {
+    await german.locator(`[data-slide="${i}"]`).click();
+    assert.equal(
+      await german.locator("#counter").textContent(),
+      `${i + 1} / 8`,
+    );
+    assert.equal(
+      await german.locator("#narration").evaluate((a) => a.paused),
+      true,
+    );
+    assert.equal(
+      await german
+        .locator("body")
+        .evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+    );
+  }
+  await german.locator("#done").click();
   await host.locator("#name").fill("The Host");
   await host.locator("#create").click();
   await host.locator("#invite").waitFor();
@@ -103,8 +208,31 @@ try {
   app.game.leave(room, visitor.id);
   await host.locator("#settings-form button").click();
   await host.locator("#judge-choice").selectOption(room.hostId);
+  // If another device starts a round, an open local tutorial closes and stops.
+  await guest.locator("#open-tutorial").click();
+  await guest
+    .frameLocator("#tutorial-frame-slot iframe")
+    .locator(".slide-welcome")
+    .waitFor();
+  await guest.evaluate(() => {
+    const dialog = document.querySelector("#tutorial-dialog");
+    new MutationObserver(() => {
+      if (!dialog.open)
+        window.tutorialFramesWhenHidden = document.querySelectorAll(
+          "#tutorial-frame-slot iframe",
+        ).length;
+    }).observe(dialog, { attributes: true, attributeFilter: ["open"] });
+  });
   await host.locator("#start").click();
+  await guest.locator("#tutorial-dialog").waitFor({ state: "hidden" });
+  // Mutation observers run before the queued native close event: the iframe
+  // must already be gone, rather than relying on that event for audio cleanup.
+  assert.equal(await guest.evaluate(() => window.tutorialFramesWhenHidden), 0);
+  assert.equal(await guest.locator("#tutorial-frame-slot iframe").count(), 0);
+  // Each browser receives its own socket snapshot; the guest closing is not
+  // a barrier for the host's UI update.
   await host.locator("[data-prompt]").first().waitFor();
+  assert.equal(await host.locator("#open-tutorial").isVisible(), false);
   await host.screenshot({
     path: "artifacts/whatdaduck-prompts.png",
     fullPage: true,

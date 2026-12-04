@@ -10,7 +10,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test",
-    "check": "node --check src/server.js && node --check src/game.js && node --check src/media.js && node --check public/app.js",
+    "check": "node --check src/server.js && node --check src/game.js && node --check src/media.js && node --check public/app.js && node --check public/tutorial.js && node --check public/tutorial-timing.js",
     "test:browser": "node e2e/browser.mjs"
   },
   "dependencies": {
