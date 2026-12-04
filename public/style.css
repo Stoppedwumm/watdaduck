@@ -717,8 +717,13 @@ a {
   display: block;
 }
 @media (max-width: 620px) {
+  header {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
   .header-right {
     gap: 8px;
+    margin-left: auto;
   }
   #open-tutorial {
     font-size: 10px;

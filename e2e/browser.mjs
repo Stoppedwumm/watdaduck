@@ -132,6 +132,13 @@ try {
   await reopened.locator(".slide-welcome").waitFor();
   await reopened.locator("#exit").click();
   await phone.goto(url);
+  await phone.evaluate(() => document.fonts.ready);
+  assert.equal(
+    await phone.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    true,
+  );
   await phone.locator("#open-tutorial").click();
   const german = phone.frameLocator("#tutorial-frame-slot iframe");
   await german.locator(".slide-welcome").waitFor();
