@@ -14,6 +14,7 @@ const $ = (s) => document.querySelector(s),
     );
 const copy = {
   en: {
+    tutorial: "How to play",
     online: "Connected",
     offline: "Reconnecting…",
     footer: "Good friends. Terrible memes.",
@@ -157,6 +158,7 @@ const copy = {
     },
   },
   de: {
+    tutorial: "Spielanleitung",
     online: "Verbunden",
     offline: "Verbindung wird hergestellt…",
     footer: "Gute Freunde. Schlechte Memes.",
@@ -385,6 +387,12 @@ function playerOptions(selected) {
 }
 function updateLanguage() {
   document.documentElement.lang = lang;
+  $("#open-tutorial").textContent = t("tutorial");
+  $("#open-tutorial").hidden = Boolean(
+    state && !["lobby", "result"].includes(state.phase),
+  );
+  if ($("#open-tutorial").hidden && $("#tutorial-dialog").open)
+    $("#tutorial-dialog").close();
   $("#language").value = lang;
   $("#footer-text").textContent = t("footer");
   $("#connection").textContent = t(socket.connected ? "online" : "offline");
@@ -879,3 +887,30 @@ socket.on("replaced", () => {
 });
 render();
 socket.connect();
+
+const tutorialDialog = $("#tutorial-dialog");
+$("#open-tutorial").addEventListener("click", () => {
+  if (state && !["lobby", "result"].includes(state.phase)) return;
+  const frame = document.createElement("iframe");
+  frame.src = `/tutorial.html?lang=${lang}`;
+  frame.title = t("tutorial");
+  frame.allow = "autoplay";
+  $("#tutorial-title").textContent = t("tutorial");
+  $("#tutorial-frame-slot").replaceChildren(frame);
+  tutorialDialog.showModal();
+  frame.focus();
+});
+tutorialDialog.addEventListener("close", () => {
+  $("#tutorial-frame-slot").replaceChildren();
+  if (!$("#open-tutorial").hidden) $("#open-tutorial").focus();
+});
+window.addEventListener("message", (event) => {
+  const frame = $("#tutorial-frame-slot iframe");
+  if (
+    event.origin === location.origin &&
+    frame &&
+    event.source === frame.contentWindow &&
+    event.data?.type === "whatdaduck-tutorial-close"
+  )
+    tutorialDialog.close();
+});

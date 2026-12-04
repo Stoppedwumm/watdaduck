@@ -1,0 +1,392 @@
+{
+  "audio": "/assets/tutorial-de.mp3",
+  "duration": 89.939592,
+  "narrationLanguage": "de",
+  "transcript": "/assets/tutorial-de.srt",
+  "slides": [
+    {
+      "id": "welcome",
+      "at": 0,
+      "title": {
+        "en": "whatdaduck",
+        "de": "whatdaduck"
+      },
+      "kicker": {
+        "en": "A very unserious introduction",
+        "de": "Eine sehr unseriöse Einführung"
+      },
+      "body": {
+        "en": "Good friends. Questionable memes. One very loud room.",
+        "de": "Gute Freunde. Fragwürdige Memes. Ein sehr lauter Raum."
+      },
+      "note": {
+        "en": "An optional tutorial with German narration by ? and Christian",
+        "de": "Eine optionale Spielanleitung mit ? und Christian"
+      }
+    },
+    {
+      "id": "collection",
+      "at": 12.98,
+      "title": {
+        "en": "Your saved memes finally have a purpose",
+        "de": "Endlich ein Grund für deine gespeicherten Memes"
+      },
+      "kicker": {
+        "en": "Bring your collection",
+        "de": "Deine Sammlung ist gefragt"
+      },
+      "body": {
+        "en": "Find a public video or post. You will submit its link when the round opens.",
+        "de": "Such dir ein öffentliches Video oder einen Beitrag. Sobald die Abgabe startet, reichst du den Link ein."
+      },
+      "note": {
+        "en": "YouTube, TikTok, X / Twitter and Reddit",
+        "de": "YouTube, TikTok, X / Twitter und Reddit"
+      }
+    },
+    {
+      "id": "crown",
+      "at": 28.9,
+      "title": {
+        "en": "One round. One Memeinator.",
+        "de": "Eine Runde. Ein Memeinator."
+      },
+      "kicker": {
+        "en": "Meet the judge",
+        "de": "Die Krone wird vergeben"
+      },
+      "body": {
+        "en": "The Memeinator chooses the prompt and the winning meme. Everyone else brings the memes.",
+        "de": "Der Memeinator wählt das Thema und das beste Meme. Alle anderen liefern die Memes."
+      },
+      "note": {
+        "en": "The Memeinator cannot submit a meme",
+        "de": "Der Memeinator kann kein Meme abgeben"
+      }
+    },
+    {
+      "id": "roles",
+      "at": 44.36,
+      "title": {
+        "en": "Christian has the crown. For now.",
+        "de": "Christian hat die Krone. Vorerst."
+      },
+      "kicker": {
+        "en": "While they settle that…",
+        "de": "Während die beiden streiten…"
+      },
+      "body": {
+        "en": "The judge is picked randomly, or selected by the host. A view-only host can run the TV without playing.",
+        "de": "Der Memeinator wird ausgelost oder vom Host bestimmt. Der Host kann auch nur zuschauen und den Fernseher bedienen."
+      },
+      "note": {
+        "en": "The previous Memeinator sits out the next selection",
+        "de": "Der bisherige Memeinator setzt bei der nächsten Auswahl aus"
+      }
+    },
+    {
+      "id": "prompt",
+      "at": 60.14,
+      "title": {
+        "en": "Choose the setup",
+        "de": "Wähle die Vorlage"
+      },
+      "kicker": {
+        "en": "01 / The prompt",
+        "de": "01 / Das Thema"
+      },
+      "body": {
+        "en": "The Memeinator picks a prompt. Player-name blanks can be filled manually or automatically.",
+        "de": "Der Memeinator wählt ein Thema. Lücken für Spielernamen werden von Hand oder automatisch gefüllt."
+      },
+      "note": {
+        "en": "Default: 3 choices and 30 seconds; the host can change both",
+        "de": "Standard: 3 Themen und 30 Sekunden; beides ist einstellbar"
+      }
+    },
+    {
+      "id": "submit",
+      "at": 66.7,
+      "title": {
+        "en": "One link. Make it count.",
+        "de": "Ein Link. Gib alles."
+      },
+      "kicker": {
+        "en": "02 / Your submission",
+        "de": "02 / Deine Abgabe"
+      },
+      "body": {
+        "en": "After Random Bullshit Go!, paste a link that fits the prompt and submit it. The Memeinator waits.",
+        "de": "Nach Random Bullshit Go! fügst du einen passenden Link ein und gibst dein Meme ab. Der Memeinator wartet."
+      },
+      "note": {
+        "en": "Default submission time: 90 seconds",
+        "de": "Standard-Abgabezeit: 90 Sekunden"
+      }
+    },
+    {
+      "id": "watch",
+      "at": 79.5,
+      "title": {
+        "en": "Eyes on the big screen",
+        "de": "Augen auf den großen Bildschirm"
+      },
+      "kicker": {
+        "en": "03 / Watch together",
+        "de": "03 / Gemeinsam anschauen"
+      },
+      "body": {
+        "en": "Memes play in shuffled order. In TV mode, only the host screen starts playback automatically.",
+        "de": "Die Memes laufen in zufälliger Reihenfolge. Im TV-Modus startet die Wiedergabe automatisch nur beim Host."
+      },
+      "note": {
+        "en": "Short downloaded clips loop for 15 seconds; default maximum is 90 seconds",
+        "de": "Kurze heruntergeladene Clips laufen 15 Sekunden in Schleife; maximal standardmäßig 90 Sekunden"
+      }
+    },
+    {
+      "id": "winner",
+      "at": 84.04,
+      "title": {
+        "en": "Win the point. Pass the crown.",
+        "de": "Punkt gewinnen. Krone weitergeben."
+      },
+      "kicker": {
+        "en": "04 / The verdict",
+        "de": "04 / Das Urteil"
+      },
+      "body": {
+        "en": "The Memeinator chooses the best meme. Its player gets one point, and the next round gets a new Memeinator.",
+        "de": "Der Memeinator wählt das beste Meme. Der Spieler bekommt einen Punkt, und nächste Runde ist jemand anderes Memeinator."
+      },
+      "note": {
+        "en": "The host starts the next round when everyone is ready",
+        "de": "Der Host startet die nächste Runde, wenn alle bereit sind"
+      }
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.0,
+      "end": 5.56,
+      "speaker": "?",
+      "text": "Willkommen bei What The Duck, dem Partyspiel, das definitiv nicht von Make It Meme geklaut"
+    },
+    {
+      "start": 5.56,
+      "end": 7.56,
+      "speaker": "?",
+      "text": "und nur leicht umgeändert wurde."
+    },
+    {
+      "start": 7.92,
+      "end": 10.0,
+      "speaker": "Christian",
+      "text": "Auch noch mal ein Hallo von meiner Seite."
+    },
+    {
+      "start": 10.62,
+      "end": 12.42,
+      "speaker": "?",
+      "text": "Gut, dann fangen wir doch an."
+    },
+    {
+      "start": 12.98,
+      "end": 16.98,
+      "speaker": "?",
+      "text": "Hattet ihr schon mal den Drang, einen Meme zu teilen, aber es euch zu peinlich war,"
+    },
+    {
+      "start": 17.04,
+      "end": 18.08,
+      "speaker": "?",
+      "text": "es in die Gruppe zu schicken?"
+    },
+    {
+      "start": 18.4,
+      "end": 20.02,
+      "speaker": "Christian",
+      "text": "Dann seid ihr hier richtig."
+    },
+    {
+      "start": 20.58,
+      "end": 25.9,
+      "speaker": "Christian",
+      "text": "Ihr dürft eure Lieblings-TikToks, Reels, Shorts, Videos etc., die ihr gesichert habt,"
+    },
+    {
+      "start": 26.02,
+      "end": 28.9,
+      "speaker": "Christian",
+      "text": "rausholen und sie vor euren Mitspielern präsentieren."
+    },
+    {
+      "start": 28.9,
+      "end": 31.38,
+      "speaker": "?",
+      "text": "Zuerst wird der Meme-Nator gekrönt."
+    },
+    {
+      "start": 31.86,
+      "end": 33.1,
+      "speaker": "?",
+      "text": "Das werde ich nun sein."
+    },
+    {
+      "start": 33.9,
+      "end": 35.62,
+      "speaker": "Christian",
+      "text": "Eigentlich wollte ich das sein."
+    },
+    {
+      "start": 35.88,
+      "end": 37.7,
+      "speaker": "?",
+      "text": "Ach schön, wenn du es willst."
+    },
+    {
+      "start": 38.6,
+      "end": 41.58,
+      "speaker": "?",
+      "text": "Ich muss mal dringend HR schreiben, dass die dich feuern sollten."
+    },
+    {
+      "start": 41.94,
+      "end": 42.48,
+      "speaker": "Christian",
+      "text": "Wie bitte?"
+    },
+    {
+      "start": 42.94,
+      "end": 43.28,
+      "speaker": "?",
+      "text": "[Räuspern; Sprecherzuordnung unsicher]"
+    },
+    {
+      "start": 44.36,
+      "end": 45.06,
+      "speaker": "?",
+      "text": "Weiter im Text?"
+    },
+    {
+      "start": 45.4,
+      "end": 46.12,
+      "speaker": "Christian",
+      "text": "Nee, nee, nee."
+    },
+    {
+      "start": 46.5,
+      "end": 48.6,
+      "speaker": "Christian",
+      "text": "Du kannst jetzt nach sowas nicht einfach weiter machen."
+    },
+    {
+      "start": 48.88,
+      "end": 49.4,
+      "speaker": "?",
+      "text": "Ruhig!"
+    },
+    {
+      "start": 50.52,
+      "end": 53.16,
+      "speaker": "?",
+      "text": "Machen wir schnell weiter, bevor der noch nerviger wird."
+    },
+    {
+      "start": 53.82,
+      "end": 54.92,
+      "speaker": "?",
+      "text": "Der Meme-Nator?"
+    },
+    {
+      "start": 55.22,
+      "end": 55.96,
+      "speaker": "Christian",
+      "text": "Das bin ich."
+    },
+    {
+      "start": 56.18,
+      "end": 58.46,
+      "speaker": "?",
+      "text": "Jetzt halt deine [Piepton]!"
+    },
+    {
+      "start": 58.46,
+      "end": 59.48,
+      "speaker": "Christian",
+      "text": "Okay, sorry."
+    },
+    {
+      "start": 60.14,
+      "end": 63.0,
+      "speaker": "?",
+      "text": "Der Meme-Nator wählt einen Prompt aus, wie zum Beispiel"
+    },
+    {
+      "start": 63.86,
+      "end": 66.38,
+      "speaker": "?",
+      "text": "XYZ, wenn er ABC sieht."
+    },
+    {
+      "start": 66.7,
+      "end": 71.4,
+      "speaker": "Christian",
+      "text": "Ich darf jetzt darauf einen Link abschicken zu einem TikTok, YouTube-Short oder Video,"
+    },
+    {
+      "start": 71.8,
+      "end": 74.26,
+      "speaker": "Christian",
+      "text": "einem Reddit oder Twitter-Post und so weiter."
+    },
+    {
+      "start": 74.84,
+      "end": 77.68,
+      "speaker": "Christian",
+      "text": "Hm, hm, hm, was nehme ich denn wohl?"
+    },
+    {
+      "start": 78.46000000000001,
+      "end": 79.14,
+      "speaker": "Christian",
+      "text": "Da ist es!"
+    },
+    {
+      "start": 79.5,
+      "end": 82.38,
+      "speaker": "?",
+      "text": "Nun sehen wir, was der liebe Christian uns beschert hat."
+    },
+    {
+      "start": 82.66,
+      "end": 82.9,
+      "speaker": "Christian",
+      "text": "Und?"
+    },
+    {
+      "start": 84.03999999999999,
+      "end": 85.94,
+      "speaker": "?",
+      "text": "Christian, du [Piepton]!"
+    },
+    {
+      "start": 86.18,
+      "end": 86.94,
+      "speaker": "?",
+      "text": "[Piepton] dich, ehrlich!"
+    },
+    {
+      "start": 86.94,
+      "end": 88.78,
+      "speaker": "?",
+      "text": "Du nimmst deinen [Piepton] nicht ernst!"
+    },
+    {
+      "start": 89.08,
+      "end": 89.895,
+      "speaker": "?",
+      "text": "Du solltest dich selber …"
+    }
+  ]
+}

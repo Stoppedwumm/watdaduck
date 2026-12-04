@@ -32,6 +32,9 @@
         ></a
       >
       <div class="header-right">
+        <button id="open-tutorial" type="button" class="small ghost">
+          How to play
+        </button>
         <span id="connection" class="status"></span
         ><label class="sr" for="language">Language / Sprache</label
         ><select id="language">
@@ -41,6 +44,10 @@
       </div>
     </header>
     <main id="app"></main>
+    <dialog id="tutorial-dialog" aria-labelledby="tutorial-title">
+      <h2 id="tutorial-title" class="sr">whatdaduck tutorial</h2>
+      <div id="tutorial-frame-slot"></div>
+    </dialog>
     <div id="toast" role="alert" hidden></div>
     <footer>
       whatdaduck <span>·</span>
