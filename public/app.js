@@ -385,14 +385,23 @@ function playerOptions(selected) {
     )
     .join("");
 }
+function closeTutorial() {
+  // The dialog's close event is queued; stop playback before hiding it.
+  const slot = $("#tutorial-frame-slot");
+  slot
+    .querySelector("iframe")
+    ?.contentDocument?.querySelector("audio")
+    ?.pause();
+  slot.replaceChildren();
+  $("#tutorial-dialog").close();
+}
 function updateLanguage() {
   document.documentElement.lang = lang;
   $("#open-tutorial").textContent = t("tutorial");
   $("#open-tutorial").hidden = Boolean(
     state && !["lobby", "result"].includes(state.phase),
   );
-  if ($("#open-tutorial").hidden && $("#tutorial-dialog").open)
-    $("#tutorial-dialog").close();
+  if ($("#open-tutorial").hidden && $("#tutorial-dialog").open) closeTutorial();
   $("#language").value = lang;
   $("#footer-text").textContent = t("footer");
   $("#connection").textContent = t(socket.connected ? "online" : "offline");
@@ -901,8 +910,14 @@ $("#open-tutorial").addEventListener("click", () => {
   frame.focus();
 });
 tutorialDialog.addEventListener("close", () => {
+  // A queued close from an earlier opening must not remove a reopened tutorial.
+  if (tutorialDialog.open) return;
   $("#tutorial-frame-slot").replaceChildren();
   if (!$("#open-tutorial").hidden) $("#open-tutorial").focus();
+});
+tutorialDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeTutorial();
 });
 window.addEventListener("message", (event) => {
   const frame = $("#tutorial-frame-slot iframe");
@@ -912,5 +927,5 @@ window.addEventListener("message", (event) => {
     event.source === frame.contentWindow &&
     event.data?.type === "whatdaduck-tutorial-close"
   )
-    tutorialDialog.close();
+    closeTutorial();
 });

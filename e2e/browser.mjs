@@ -207,11 +207,25 @@ try {
     .frameLocator("#tutorial-frame-slot iframe")
     .locator(".slide-welcome")
     .waitFor();
+  await guest.evaluate(() => {
+    const dialog = document.querySelector("#tutorial-dialog");
+    new MutationObserver(() => {
+      if (!dialog.open)
+        window.tutorialFramesWhenHidden = document.querySelectorAll(
+          "#tutorial-frame-slot iframe",
+        ).length;
+    }).observe(dialog, { attributes: true, attributeFilter: ["open"] });
+  });
   await host.locator("#start").click();
   await guest.locator("#tutorial-dialog").waitFor({ state: "hidden" });
+  // Mutation observers run before the queued native close event: the iframe
+  // must already be gone, rather than relying on that event for audio cleanup.
+  assert.equal(await guest.evaluate(() => window.tutorialFramesWhenHidden), 0);
   assert.equal(await guest.locator("#tutorial-frame-slot iframe").count(), 0);
-  assert.equal(await host.locator("#open-tutorial").isVisible(), false);
+  // Each browser receives its own socket snapshot; the guest closing is not
+  // a barrier for the host's UI update.
   await host.locator("[data-prompt]").first().waitFor();
+  assert.equal(await host.locator("#open-tutorial").isVisible(), false);
   await host.screenshot({
     path: "artifacts/whatdaduck-prompts.png",
     fullPage: true,
