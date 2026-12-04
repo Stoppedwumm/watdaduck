@@ -2,6 +2,7 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import prompts from "../data/prompts.json" with { type: "json" };
 
 import cutscene from "../data/cutscene.json" with { type: "json" };
+import tutorial from "../public/tutorial-data.json" with { type: "json" };
 
 export const defaults = {
   language: "en",
@@ -9,6 +10,7 @@ export const defaults = {
   tvMode: true,
   judgeMode: "random",
   autoFill: false,
+  showTutorial: true,
   promptSeconds: 30,
   promptCount: 3,
   submissionSeconds: 90,
@@ -29,7 +31,7 @@ export function settings(input = {}, previous = defaults) {
   if (!input || typeof input !== "object" || Array.isArray(input))
     fail("invalidSettings");
   const out = { ...previous };
-  for (const key of ["hostViewOnly", "tvMode", "autoFill"])
+  for (const key of ["hostViewOnly", "tvMode", "autoFill", "showTutorial"])
     if (key in input) {
       if (typeof input[key] !== "boolean") fail("invalidSettings");
       out[key] = input[key];
@@ -224,7 +226,60 @@ export class Game {
           (p[r.settings.language].match(/\{player\}/g) || []).length,
         ),
       }));
+    if (r.round === 1 && r.settings.showTutorial) {
+      r.phase = "tutorial";
+      r.presentation = {
+        position: 0,
+        startedAt: this.clock(),
+        paused: false,
+        duration: tutorial.duration,
+      };
+      r.deadline = this.clock() + Math.ceil(tutorial.duration * 1000);
+      this.emit(r);
+    } else this.beginPrompt(r);
+  }
+  beginPrompt(r) {
+    r.phase = "prompt";
+    r.presentation = null;
     r.deadline = this.clock() + r.settings.promptSeconds * 1000;
+    this.emit(r);
+  }
+  presentationTime(r) {
+    const p = r.presentation;
+    return Math.min(
+      p.duration,
+      p.position + (p.paused ? 0 : (this.clock() - p.startedAt) / 1000),
+    );
+  }
+  tutorialControl(r, id, data) {
+    this.host(r, id);
+    if (r.phase !== "tutorial") fail("wrongPhase");
+    if (data.action === "skip") {
+      this.beginPrompt(r);
+      return;
+    }
+    const p = r.presentation;
+    let position = this.presentationTime(r),
+      paused = p.paused;
+    if (data.action === "pause") paused = true;
+    else if (data.action === "play") paused = false;
+    else if (data.action === "seek") {
+      if (
+        !Number.isFinite(data.position) ||
+        data.position < 0 ||
+        data.position > p.duration
+      )
+        fail("invalidAction");
+      position = data.position;
+    } else fail("invalidAction");
+    if (position >= p.duration) {
+      this.beginPrompt(r);
+      return;
+    }
+    r.presentation = { ...p, position, paused, startedAt: this.clock() };
+    r.deadline = paused
+      ? null
+      : this.clock() + Math.ceil((p.duration - position) * 1000);
     this.emit(r);
   }
   fillNames(r, n) {
@@ -246,6 +301,10 @@ export class Game {
       fail("invalidNames");
     let i = 0;
     r.prompt = p[r.settings.language].replace(/\{player\}/g, () => names[i++]);
+    if (p.type !== "special") {
+      this.beginSubmissions(r);
+      return;
+    }
     r.phase = "cutscene";
     r.cutsceneStartedAt = this.clock();
     r.deadline =
@@ -364,6 +423,9 @@ export class Game {
       case "start":
         this.start(r, id, data.judgeId);
         break;
+      case "tutorialControl":
+        this.tutorialControl(r, id, data);
+        break;
       case "choose":
         this.choose(r, id, data.promptId, data.fills);
         break;
@@ -446,13 +508,19 @@ export class Game {
       }
       if (!r.deadline || this.clock() < r.deadline) continue;
       if (r.phase === "prompt") {
-        const p = r.choices[0];
+        // The special card requires an explicit click, never a timeout pick.
+        let p = r.choices.find((p) => p.type !== "special");
+        if (!p) {
+          p = { ...prompts.find((p) => p.type !== "special") };
+          r.choices = [p];
+        }
         const fills = this.fillNames(
           r,
           (p[r.settings.language].match(/\{player\}/g) || []).length,
         );
         this.choose(r, r.judgeId, p.id, fills);
-      } else if (r.phase === "cutscene") this.beginSubmissions(r);
+      } else if (r.phase === "tutorial") this.beginPrompt(r);
+      else if (r.phase === "cutscene") this.beginSubmissions(r);
       else if (r.phase === "submit") this.watch(r);
       else if (r.phase === "watch") this.next(r);
       else if (r.phase === "vote")

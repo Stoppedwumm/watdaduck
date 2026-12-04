@@ -1,10 +1,19 @@
-import { slideAt, captionAt } from "./tutorial-timing.js";
+import { slideAt, captionAt, sharedTime } from "./tutorial-timing.js";
 const $ = (selector) => document.querySelector(selector);
 const lang =
   new URLSearchParams(location.search).get("lang") === "de" ? "de" : "en";
+const sharedMode = new URLSearchParams(location.search).get("sync") === "1";
+let roomSync = null,
+  roomHost = false,
+  soundOverride = null,
+  requestedPlaying = false;
 const text = {
   en: {
     skip: "Skip tutorial",
+    sharedSkip: "Skip for everyone",
+    controlled: "The host controls this shared tutorial",
+    enableSound: "Enable sound",
+    mute: "Mute",
     play: "Play",
     start: "Start tutorial",
     pause: "Pause",
@@ -30,6 +39,10 @@ const text = {
   },
   de: {
     skip: "Anleitung überspringen",
+    sharedSkip: "Für alle überspringen",
+    controlled: "Der Host steuert diese gemeinsame Anleitung",
+    enableSound: "Ton aktivieren",
+    mute: "Stumm",
     play: "Abspielen",
     start: "Anleitung starten",
     pause: "Pause",
@@ -103,6 +116,10 @@ let data,
 const format = (time) =>
   `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, "0")}`;
 function close() {
+  if (sharedMode) {
+    requestControl("skip");
+    return;
+  }
   if (closed) return;
   closed = true;
   audio.pause();
@@ -138,22 +155,27 @@ function renderSlide(next) {
   $("#slide").innerHTML =
     `<div class="slide-copy"><div class="kicker">${escape(slide.kicker[lang])}</div><h1>${escape(slide.title[lang])}</h1><p>${escape(slide.body[lang])}</p><div class="rule-note">${escape(slide.note[lang])}</div></div><div class="slide-visual">${visual(slide.id)}</div>`;
   $("#counter").textContent = `${index + 1} / ${data.slides.length}`;
-  $("#previous").disabled = index === 0;
-  $("#next").disabled = index === data.slides.length - 1;
-  $("#done").hidden = index !== data.slides.length - 1;
+  $("#previous").disabled = index === 0 || (sharedMode && !roomHost);
+  $("#next").disabled =
+    index === data.slides.length - 1 || (sharedMode && !roomHost);
+  $("#done").hidden = sharedMode || index !== data.slides.length - 1;
   for (const [i, button] of [...$("#chapters").children].entries()) {
     button.setAttribute("aria-current", i === index ? "step" : "false");
   }
 }
 function update() {
   if (!data || closed) return;
-  const time = audio.currentTime || 0;
+  const time = roomSync ? sharedTime(roomSync) : audio.currentTime || 0;
   renderSlide(slideAt(data.slides, time));
   const cue = captionAt(data.captions, time);
   $("#speaker").textContent = cue?.speaker || "";
   $("#caption").textContent = cue?.text || "";
   $("#seek").value = String(time);
   $("#elapsed").textContent = format(time);
+  if (sharedMode && roomSync) {
+    $("#play").textContent = roomSync.paused ? text.play : text.pause;
+    return;
+  }
   $("#play").textContent = audio.paused
     ? started
       ? text.play
@@ -161,6 +183,10 @@ function update() {
     : text.pause;
 }
 function seek(time) {
+  if (sharedMode) {
+    requestControl("seek", time);
+    return;
+  }
   const value = Math.max(0, Math.min(time, data.duration));
   if (audio.readyState > 0) {
     try {
@@ -178,6 +204,10 @@ function seek(time) {
 }
 $("#play").onclick = async () => {
   if (!data) return;
+  if (sharedMode) {
+    requestControl(roomSync?.paused ? "play" : "pause");
+    return;
+  }
   if (!audio.paused) {
     audio.pause();
     return;
@@ -203,6 +233,10 @@ $("#captions").onclick = () => {
   $(".caption-panel").classList.toggle("captions-hidden", !show);
 };
 audio.addEventListener("loadedmetadata", () => {
+  if (roomSync) {
+    synchronizeMedia(true);
+    return;
+  }
   if (pendingSeek !== null) {
     audio.currentTime = pendingSeek;
     pendingSeek = null;
@@ -252,7 +286,100 @@ try {
   $("#play").disabled = false;
   renderSlide(0);
   update();
+  if (sharedMode) {
+    configureSharedControls();
+    window.parent.postMessage(
+      { type: "whatdaduck-tutorial-ready" },
+      location.origin,
+    );
+  }
 } catch {
   $("#slide").textContent = text.loadError;
   for (const id of ["previous", "next", "seek"]) $("#" + id).disabled = true;
 }
+
+function requestControl(action, position) {
+  if (!roomHost) return;
+  window.parent.postMessage(
+    { type: "whatdaduck-tutorial-control", action, position },
+    location.origin,
+  );
+}
+function configureSharedControls() {
+  $("#exit").textContent = roomHost ? text.sharedSkip : text.controlled;
+  $("#exit").disabled = !roomHost;
+  $("#play").hidden = !roomHost;
+  $("#previous").hidden = !roomHost;
+  $("#next").hidden = !roomHost;
+  $("#seek").disabled = !roomHost;
+  $("#reading-note").textContent = text.controlled;
+  $("#done").hidden = true;
+  $("#sound").hidden = false;
+  $("#sound").textContent = audio.muted ? text.enableSound : text.mute;
+  for (const button of $("#chapters").children) button.disabled = !roomHost;
+  $("#previous").disabled = index <= 0 || !roomHost;
+  $("#next").disabled = index >= data.slides.length - 1 || !roomHost;
+}
+function synchronizeMedia(force = false) {
+  if (!roomSync || !data || closed) return;
+  const target = sharedTime(roomSync);
+  if (
+    audio.readyState > 0 &&
+    (force || Math.abs(audio.currentTime - target) > 0.6)
+  ) {
+    try {
+      audio.currentTime = Math.min(target, Math.max(0, audio.duration - 0.01));
+    } catch {}
+  }
+  if (roomSync.paused) {
+    audio.pause();
+    requestedPlaying = false;
+  } else if (!requestedPlaying || force) {
+    requestedPlaying = true;
+    audio.play().catch(() => {
+      audio.muted = true;
+      $("#sound").textContent = text.enableSound;
+      audio.play().catch(() => {
+        $("#reading-note").textContent = text.error;
+      });
+    });
+  }
+  update();
+}
+$("#sound").onclick = () => {
+  soundOverride = !audio.muted;
+  audio.muted = soundOverride;
+  $("#sound").textContent = audio.muted ? text.enableSound : text.mute;
+  if (roomSync && !roomSync.paused)
+    audio.play().catch(() => {
+      $("#reading-note").textContent = text.error;
+    });
+};
+window.addEventListener("message", (event) => {
+  if (
+    !sharedMode ||
+    !data ||
+    event.source !== window.parent ||
+    event.origin !== location.origin ||
+    event.data?.type !== "whatdaduck-tutorial-sync"
+  )
+    return;
+  const p = event.data.playback;
+  if (
+    !p ||
+    ![p.position, p.startedAt, p.duration, p.clockOffset].every(
+      Number.isFinite,
+    ) ||
+    typeof p.paused !== "boolean"
+  )
+    return;
+  roomSync = p;
+  roomHost = event.data.host === true;
+  audio.muted =
+    soundOverride === null ? event.data.muted === true : soundOverride;
+  configureSharedControls();
+  synchronizeMedia(true);
+});
+setInterval(() => {
+  if (roomSync) synchronizeMedia();
+}, 250);

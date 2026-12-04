@@ -116,8 +116,8 @@
         "de": "02 / Deine Abgabe"
       },
       "body": {
-        "en": "After Random Bullshit Go!, paste a link that fits the prompt and submit it. The Memeinator waits.",
-        "de": "Nach Random Bullshit Go! fügst du einen passenden Link ein und gibst dein Meme ab. Der Memeinator wartet."
+        "en": "Paste a link that fits the prompt and submit it. Only choosing the Random Bullshit Go! card plays its cutscene first. The Memeinator waits.",
+        "de": "Füge einen passenden Link ein und gib dein Meme ab. Nur die gewählte Karte Random Bullshit Go! spielt vorher ihre Zwischensequenz ab. Der Memeinator wartet."
       },
       "note": {
         "en": "Default submission time: 90 seconds",

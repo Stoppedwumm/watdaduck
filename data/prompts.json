@@ -78,5 +78,15 @@
     "id": "duck",
     "en": "There is a duck. Nobody knows why.",
     "de": "Da ist eine Ente. Niemand weiß, warum."
+  },
+  {
+    "id": "random-bullshit-go",
+    "type": "special",
+    "en": "Random Bullshit Go!",
+    "de": "Random Bullshit Go!",
+    "description": {
+      "en": "Anything goes. Pick any meme.",
+      "de": "Alles erlaubt. Such dir irgendein Meme aus."
+    }
   }
 ]
