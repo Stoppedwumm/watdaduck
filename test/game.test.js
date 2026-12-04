@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, defaults, settings } from "../src/game.js";
 import cutscene from "../data/cutscene.json" with { type: "json" };
+import prompts from "../data/prompts.json" with { type: "json" };
+const special = prompts.find((p) => p.type === "special");
 const clocks = new WeakMap();
 function fixture(input = {}) {
   let now = 1000;
@@ -15,7 +17,10 @@ function fixture(input = {}) {
       duration: 4,
     }),
   });
-  const { room: r, player: host } = game.create("Host", input);
+  const { room: r, player: host } = game.create("Host", {
+    showTutorial: false,
+    ...input,
+  });
   const { player: p } = game.join(r.code, "Player");
   const advance = (ms) => (now += ms);
   clocks.set(game, advance);
@@ -23,14 +28,18 @@ function fixture(input = {}) {
 }
 function chooseAndFinish(game, r, id, promptId, fills) {
   game.choose(r, id, promptId, fills);
-  clocks.get(game)(Math.ceil(cutscene.durationSeconds * 1000));
-  game.tick();
+  if (r.phase === "cutscene") {
+    clocks.get(game)(Math.ceil(cutscene.durationSeconds * 1000));
+    game.tick();
+  }
 }
 async function submitPlayers(game, r) {
   for (const player of game.submitters(r))
     await game.submit(r, player.id, "https://youtu.be/abcdefghijk");
 }
 test("validates settings and protects host controls", () => {
+  assert.equal(defaults.showTutorial, true);
+  assert.throws(() => settings({ showTutorial: "yes" }));
   assert.equal(defaults.promptSeconds, 30);
   assert.equal(defaults.maxPlaySeconds, 90);
   assert.throws(() => settings({ maxPlaySeconds: 14 }));
@@ -120,9 +129,6 @@ test("timeouts progress even when judge disconnects and pending downloads never 
   const { game, r, host, advance } = fixture();
   game.start(r, host.id);
   advance(30000);
-  game.tick();
-  assert.equal(r.phase, "cutscene");
-  advance(Math.ceil(cutscene.durationSeconds * 1000));
   game.tick();
   assert.equal(r.phase, "submit");
   let finish;
@@ -226,9 +232,6 @@ for (const autoFill of [false, true])
     game.leave(r, p.id);
     advance(30000);
     assert.doesNotThrow(() => game.tick());
-    assert.equal(r.phase, "cutscene");
-    advance(Math.ceil(cutscene.durationSeconds * 1000));
-    game.tick();
     assert.equal(r.phase, "submit");
     assert(!r.prompt.includes(p.name));
   });
@@ -297,7 +300,8 @@ test("special card blocks submissions, survives reconnects and starts a fresh su
     submissionSeconds: 45,
   });
   game.start(r, host.id, host.id);
-  const prompt = r.choices[0];
+  const prompt = { ...special, fills: [] };
+  r.choices.push(prompt);
   game.choose(r, host.id, prompt.id, prompt.fills);
   assert.equal(r.phase, "cutscene");
   const deadline = r.deadline;
@@ -331,8 +335,92 @@ test("special card blocks submissions, survives reconnects and starts a fresh su
   game.tick();
   game.vote(r, host.id, r.queue[0].id);
   game.start(r, host.id, p.id);
-  const next = r.choices[0];
+  const next = { ...special, fills: [] };
+  r.choices.push(next);
   game.choose(r, p.id, next.id, next.fills);
   assert.equal(r.phase, "cutscene");
   assert.equal(game.state(r, p.id).current.id, "cutscene:2");
+});
+
+test("normal prompt selections and automatic choices never play the special cutscene", () => {
+  const { game, r, host, advance } = fixture({ promptCount: 1 });
+  game.start(r, host.id);
+  const normal = {
+    ...prompts.find((p) => p.type !== "special" && !p.en.includes("{player}")),
+    fills: [],
+  };
+  r.choices = [normal];
+  game.choose(r, r.judgeId, normal.id, []);
+  assert.equal(r.phase, "submit");
+  assert.equal(r.deadline - game.clock(), 90000);
+  assert.equal(r.cutsceneStartedAt, undefined);
+  r.phase = "result";
+  game.start(r, host.id);
+  r.choices = [{ ...special, fills: [] }];
+  advance(30000);
+  game.tick();
+  assert.equal(r.phase, "submit");
+  assert.notEqual(r.prompt, special.en);
+  assert.equal(r.cutsceneStartedAt, undefined);
+});
+test("first-round tutorial is shared, host-controlled, resumable and not repeated", () => {
+  const { game, r, host, p, advance } = fixture({
+    showTutorial: true,
+    judgeMode: "host",
+  });
+  game.start(r, host.id, host.id);
+  assert.equal(r.phase, "tutorial");
+  assert.equal(r.round, 1);
+  assert.equal(game.state(r, host.id).canSubmit, false);
+  advance(12000);
+  p.connected = false;
+  game.join(r.code, "ignored", p.token);
+  assert.deepEqual(
+    game.state(r, p.id).presentation,
+    game.state(r, host.id).presentation,
+  );
+  assert.equal(game.presentationTime(r), 12);
+  assert.throws(
+    () => game.action(r, p.id, "tutorialControl", { action: "skip" }),
+    /hostOnly/,
+  );
+  assert.throws(
+    () =>
+      game.action(r, host.id, "tutorialControl", {
+        action: "seek",
+        position: NaN,
+      }),
+    /invalidAction/,
+  );
+  game.action(r, host.id, "tutorialControl", { action: "pause" });
+  assert.equal(r.deadline, null);
+  advance(20000);
+  game.tick();
+  assert.equal(r.phase, "tutorial");
+  assert.equal(game.presentationTime(r), 12);
+  game.action(r, host.id, "tutorialControl", {
+    action: "seek",
+    position: 60.14,
+  });
+  assert.equal(game.presentationTime(r), 60.14);
+  game.action(r, host.id, "tutorialControl", { action: "play" });
+  advance(Math.ceil((r.presentation.duration - 60.14) * 1000));
+  game.tick();
+  assert.equal(r.phase, "prompt");
+  assert.equal(r.deadline - game.clock(), 30000);
+  r.phase = "result";
+  game.start(r, host.id, p.id);
+  assert.equal(r.phase, "prompt");
+  assert.equal(r.round, 2);
+});
+test("tutorial can be disabled or skipped for the whole room", () => {
+  const a = fixture({ showTutorial: false });
+  a.game.start(a.r, a.host.id);
+  assert.equal(a.r.phase, "prompt");
+  const b = fixture({ showTutorial: true });
+  b.game.start(b.r, b.host.id);
+  assert.equal(b.r.phase, "tutorial");
+  b.game.action(b.r, b.host.id, "tutorialControl", { action: "skip" });
+  assert.equal(b.r.phase, "prompt");
+  assert.equal(b.r.deadline - b.game.clock(), 30000);
 });

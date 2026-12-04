@@ -15,6 +15,10 @@ const $ = (s) => document.querySelector(s),
 const copy = {
   en: {
     tutorial: "How to play",
+    showTutorial: "Play the shared tutorial before the first round",
+    tutorialShared:
+      "Everyone follows the same tutorial. The host controls playback.",
+    skipTutorial: "Skip tutorial for everyone",
     online: "Connected",
     offline: "Reconnecting…",
     footer: "Good friends. Terrible memes.",
@@ -159,6 +163,10 @@ const copy = {
   },
   de: {
     tutorial: "Spielanleitung",
+    showTutorial: "Gemeinsame Anleitung vor der ersten Runde abspielen",
+    tutorialShared:
+      "Alle sehen dieselbe Anleitung. Der Host steuert die Wiedergabe.",
+    skipTutorial: "Anleitung für alle überspringen",
     online: "Verbunden",
     offline: "Verbindung wird hergestellt…",
     footer: "Gute Freunde. Schlechte Memes.",
@@ -431,7 +439,7 @@ function settingsForm() {
     )
     .join(
       "",
-    )}</div>${["hostViewOnly", "tvMode", "autoFill"].map((k) => `<label class="check"><input name="${k}" type="checkbox" ${s[k] ? "checked" : ""}>${t(k)}</label>`).join("")}<button class="small" style="margin-top:15px">${t("save")}</button></form></details>`;
+    )}</div>${["hostViewOnly", "tvMode", "autoFill", "showTutorial"].map((k) => `<label class="check"><input name="${k}" type="checkbox" ${s[k] ? "checked" : ""}>${t(k)}</label>`).join("")}<button class="small" style="margin-top:15px">${t("save")}</button></form></details>`;
 }
 function startControls() {
   return isHost()
@@ -454,6 +462,8 @@ function phaseContent() {
   switch (state.phase) {
     case "lobby":
       return `<div class="center"><div class="empty-duck">quack.</div><h2>${t("waitingTitle")}</h2><p class="muted">${t("waitingText")}</p></div>${startControls()}`;
+    case "tutorial":
+      return `<p class="note">${t("tutorialShared")}</p><div id="round-tutorial-slot"></div><button id="skip-room-tutorial" class="small ghost" ${isHost() ? "" : "hidden"}>${t("skipTutorial")}</button>`;
     case "prompt":
       return `<div class="crown">${esc(name(state.judgeId))}</div><h2>${t("isJudge")}</h2><p class="muted">${t(isJudge() ? "pickPrompt" : "waitingPrompt")}</p>${
         isJudge()
@@ -467,7 +477,7 @@ function phaseContent() {
                       `${esc(part)}${n < a.length - 1 ? (state.settings.autoFill ? `<strong>${esc(p.fills[i++])}</strong>` : `<select name="fill">${playerOptions(p.fills[i++])}</select>`) : ""}`,
                   )
                   .join("");
-                return `<form class="prompt-card" data-prompt="${p.id}"><p>${text}</p><button class="small">${t("choose")}</button></form>`;
+                return `<form class="prompt-card ${p.type === "special" ? "special-prompt" : ""}" data-prompt="${p.id}">${p.type === "special" ? `<span class="eyebrow">${t("specialCard")}</span>` : ""}<p>${text}</p>${p.description ? `<div class="note">${esc(p.description[lang])}</div>` : ""}<button class="small">${t("choose")}</button></form>`;
               })
               .join("")}</div>`
           : ""
@@ -558,6 +568,24 @@ function restoreDrafts(drafts) {
 }
 function render() {
   updateLanguage();
+  // Preserve the shared presentation iframe while authority or presence changes.
+  const sharedFrame = $("#round-tutorial-slot iframe");
+  if (
+    sharedFrame &&
+    (state?.phase !== "tutorial" ||
+      sharedFrame.dataset.key !== sharedTutorialKey())
+  )
+    sharedFrame.contentDocument?.querySelector("audio")?.pause();
+  if (
+    state?.phase === "tutorial" &&
+    sharedFrame?.dataset.key === sharedTutorialKey()
+  ) {
+    $(".sidebar .card").innerHTML = playerList();
+    $("#skip-room-tutorial").hidden = !isHost();
+    syncTutorialFrame();
+    updateTimer();
+    return;
+  }
   // Presence and timer snapshots must not detach an active iframe/video.
   if (
     ["watch", "cutscene"].includes(state?.phase) &&
@@ -614,7 +642,7 @@ function render() {
       "maxPlaySeconds",
     ])
       data[k] = Number(data[k]);
-    for (const k of ["hostViewOnly", "tvMode", "autoFill"])
+    for (const k of ["hostViewOnly", "tvMode", "autoFill", "showTutorial"])
       data[k] = e.target.elements[k].checked;
     try {
       await command("settings", data);
@@ -647,6 +675,17 @@ function render() {
     .forEach(
       (b) => (b.onclick = () => perform("vote", { id: b.dataset.vote })),
     );
+  if (state.phase === "tutorial") {
+    const frame = document.createElement("iframe");
+    frame.src = `/tutorial.html?lang=${lang}&sync=1`;
+    frame.title = t("tutorial");
+    frame.allow = "autoplay";
+    frame.dataset.key = sharedTutorialKey();
+    frame.onload = syncTutorialFrame;
+    $("#round-tutorial-slot").replaceChildren(frame);
+    $("#skip-room-tutorial").onclick = () =>
+      perform("tutorialControl", { action: "skip" });
+  }
   $("#skip")?.addEventListener("click", () => perform("skip"));
   if (["watch", "cutscene"].includes(state.phase)) {
     const key = playbackKey();
@@ -928,4 +967,37 @@ window.addEventListener("message", (event) => {
     event.data?.type === "whatdaduck-tutorial-close"
   )
     closeTutorial();
+});
+
+function sharedTutorialKey() {
+  return `${state.code}:${state.round}:${lang}`;
+}
+function syncTutorialFrame() {
+  const frame = $("#round-tutorial-slot iframe");
+  if (state?.phase !== "tutorial" || !frame || !state.presentation) return;
+  frame.contentWindow.postMessage(
+    {
+      type: "whatdaduck-tutorial-sync",
+      playback: { ...state.presentation, clockOffset },
+      host: isHost(),
+      muted: state.settings.tvMode && !isHost(),
+    },
+    location.origin,
+  );
+}
+window.addEventListener("message", (event) => {
+  const frame = $("#round-tutorial-slot iframe");
+  if (
+    !frame ||
+    state?.phase !== "tutorial" ||
+    event.origin !== location.origin ||
+    event.source !== frame.contentWindow
+  )
+    return;
+  if (event.data?.type === "whatdaduck-tutorial-ready") syncTutorialFrame();
+  if (event.data?.type === "whatdaduck-tutorial-control" && isHost())
+    perform("tutorialControl", {
+      action: event.data.action,
+      position: event.data.position,
+    });
 });

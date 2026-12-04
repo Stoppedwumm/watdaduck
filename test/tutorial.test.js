@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
-import { slideAt, captionAt } from "../public/tutorial-timing.js";
+import { slideAt, captionAt, sharedTime } from "../public/tutorial-timing.js";
 const root = new URL("../public/", import.meta.url);
 const data = JSON.parse(
   await readFile(new URL("tutorial-data.json", root), "utf8"),
@@ -70,4 +70,18 @@ test("bundled narration, transcript and timeline agree", async () => {
     assert(
       Math.abs(JSON.parse(probe.stdout).format.duration - data.duration) < 0.05,
     );
+});
+
+test("shared tutorial timeline handles clock skew, pauses and duration bounds", () => {
+  const playback = {
+    position: 10,
+    startedAt: 100000,
+    clockOffset: 4000,
+    paused: false,
+    duration: 90,
+  };
+  assert.equal(sharedTime(playback, 99000), 13);
+  assert.equal(sharedTime({ ...playback, paused: true }, 999999), 10);
+  assert.equal(sharedTime(playback, 999999), 90);
+  assert.equal(sharedTime({ ...playback, position: 0 }, 0), 0);
 });

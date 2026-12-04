@@ -10,7 +10,7 @@ Play at **[whatdaduck.stoppedwumm.net](https://whatdaduck.stoppedwumm.net)**. Th
 2. Configure the room. The host can play or be a view-only TV operator.
 3. A randomly crowned **Memeinator** chooses one of three JSON-defined prompts in 30 seconds. Alternatively, the host chooses the Memeinator. The previous ruler cannot be chosen for the next round.
 4. Prompts with `{player}` blanks let the Memeinator select player names, or the room can fill them automatically.
-**Special card:** After the prompt is chosen, **Random Bullshit Go!** plays the bundled 11.68-second cutscene once. The submission timer starts only afterward. TV mode and reconnect position apply to the cutscene; it does not use the 15-second meme loop rule.
+**Special card:** **Random Bullshit Go!** is mixed into the JSON prompt pool and may appear in the offered choices. It is an anything-goes prompt: explicitly selecting this card plays the bundled 11.68-second cutscene before submissions. Ordinary prompts open submissions immediately. Prompt timeouts choose an ordinary prompt and never trigger the special card. TV mode and reconnect position apply to the cutscene; it does not use the 15-second meme loop rule.
 
 5. All playing participants except the Memeinator submit one YouTube, TikTok, X/Twitter, or Reddit post link. The Memeinator only chooses the prompt and judges the memes; they cannot submit. The other players submit within 90 seconds by default. Players joining mid-round start playing next round.
 6. The server attempts a bounded yt-dlp download for each submission and serves a local MP4. If extraction, conversion, capacity or downloading fails, the game uses a platform embed with an original-link fallback.
@@ -87,7 +87,7 @@ For LAN-only use, open TCP 9090 in your firewall. A single process owns all room
 - Downloaded playback seeks to the current shared playback position on rejoin. The server owns phase transitions; reconnects never restart timers.
 - Opening the same seat in another tab replaces the old connection. Use separate browsers/profiles for separate players on one device.
 - **Leave** abandons the seat. If the host leaves, a connected remaining player becomes host. Disconnecting keeps the host's seat reserved so it can rejoin.
-- If the Memeinator explicitly leaves, an available player takes over. If a prompt times out, the first offered prompt is selected with valid player names. A missing vote is resolved by a random draw after 60 seconds.
+- If the Memeinator explicitly leaves, an available player takes over. If a prompt times out, an ordinary prompt is selected with valid player names. A missing vote is resolved by a random draw after 60 seconds.
 - Rooms with no connected players expire after 30 minutes. Other inactive rooms expire after six hours. Scores and rooms are held in memory, so restarting the service clears them.
 - Room settings can be edited between rounds. Maximum 20 seats; spectators count toward the seat limit. A view-only host requires at least two other connected players.
 
@@ -111,7 +111,7 @@ Edit `data/prompts.json` and restart. Each entry has a unique `id`, an `en` stri
 }
 ```
 
-Keep the number of placeholders consistent between translations. The sample pack contains 16 prompts; prompt-choice counts are bounded by the pack size and a maximum of ten.
+Keep the number of placeholders consistent between translations. The sample pack contains 16 ordinary prompts and one special card; prompt-choice counts are bounded by the pack size and a maximum of ten.
 
 ## Development and checks
 
@@ -129,6 +129,6 @@ Tests cover the full round state machine, authority checks, settings validation,
 
 ## Optional narrated tutorial
 
-Choose **How to play / Spielanleitung** on the home screen, in the lobby or between rounds. This opens an eight-slide presentation using the supplied German narration and timed speaker-labelled subtitles. It never starts automatically. Play/pause, chapter buttons, previous/next, a seek bar, captions and a skip/close control let players watch or read at their own pace. The slides are available in English and German; the supplied audio and captions remain German.
+Choose **How to play / Spielanleitung** on the home screen, in the lobby or between rounds. This opens an eight-slide presentation using the supplied German narration and timed speaker-labelled subtitles. The preview never starts audio automatically; the shared first-round tutorial starts with the room. Play/pause, chapter buttons, previous/next, a seek bar, captions and a skip/close control let players watch or read at their own pace. The slides are available in English and German; the supplied audio and captions remain German.
 
-The tutorial is local to the device and does not change or pause a room. It closes and stops the audio when a round starts, and can be reopened between rounds. The audio is bundled in `public/assets/tutorial-de.mp3`, with the original transcript in `tutorial-de.srt`; `public/tutorial-data.json` defines slide timings, bilingual slide content and captions. The original comedic narration is preserved, while the slides show the supported platforms and the current rule that the Memeinator cannot submit a meme.
+The **Show shared tutorial before the first round** room setting is on by default and can be disabled by the host. Starting the first round opens the presentation for everyone on a server-controlled timeline before prompt selection. The host can pause, resume, seek or skip for the whole room. Reconnecting and newly joined clients receive the current position. Slides and captions stay synchronized even if audio is blocked or buffering. In TV mode, narration starts muted on non-host devices to avoid duplicate audio; **Enable sound** opts a device into local sound. Later rounds do not replay the tutorial. The home/lobby button remains a local preview; previews close before the shared presentation starts. The audio is bundled in `public/assets/tutorial-de.mp3`, with the original transcript in `tutorial-de.srt`; `public/tutorial-data.json` defines slide timings, bilingual slide content and captions. The original comedic narration is preserved, while the slides show the supported platforms and the current rule that the Memeinator cannot submit a meme.

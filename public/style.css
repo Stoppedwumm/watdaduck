@@ -738,3 +738,29 @@ a {
     border-radius: 10px;
   }
 }
+
+.prompt-card.special-prompt {
+  background: var(--yellow);
+  border: 2px solid var(--ink);
+}
+.prompt-card.special-prompt .note {
+  color: var(--ink);
+  margin-bottom: 15px;
+}
+#round-tutorial-slot iframe {
+  width: 100%;
+  height: 78dvh;
+  min-height: 650px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+#skip-room-tutorial {
+  margin-top: 15px;
+}
+@media (max-width: 620px) {
+  #round-tutorial-slot iframe {
+    height: 85dvh;
+    min-height: 600px;
+  }
+}

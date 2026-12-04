@@ -24,7 +24,10 @@ test("real sockets create, join, restore state, transfer host, and leave", async
     const h = await connect(url);
     sockets.push(h);
     const hs = snapshot(h);
-    const room = await cmd(h, "create", { name: "Host" });
+    const room = await cmd(h, "create", {
+      name: "Host",
+      settings: { showTutorial: false },
+    });
     const initial = await hs;
     assert.equal(room.ok, true);
     const p = await connect(url);
@@ -113,3 +116,65 @@ test("bundled cutscene is served as MP4 with byte-range playback support", async
     await app.close();
   }
 });
+
+test("room participants receive the same first-round tutorial and host controls", async () => {
+  const app = await createApp({
+    port: 0,
+    host: "127.0.0.1",
+    prepare: async (url) => ({ url, status: "embed" }),
+  });
+  const clients = [];
+  try {
+    const url = `http://127.0.0.1:${app.port}`,
+      h = await connect(url),
+      p = await connect(url);
+    clients.push(h, p);
+    const room = await cmd(h, "create", { name: "Host" });
+    const seat = await cmd(p, "join", { code: room.code, name: "Player" });
+    const hs = snapshotWhere(h, (s) => s.phase === "tutorial"),
+      ps = snapshotWhere(p, (s) => s.phase === "tutorial");
+    await cmd(h, "start");
+    const [host, player] = await Promise.all([hs, ps]);
+    assert.equal(host.phase, "tutorial");
+    assert.deepEqual(host.presentation, player.presentation);
+    assert.equal(
+      (await cmd(p, "tutorialControl", { action: "skip" })).error,
+      "hostOnly",
+    );
+    const paused = snapshotWhere(
+      p,
+      (s) => s.phase === "tutorial" && s.presentation.paused,
+    );
+    await cmd(h, "tutorialControl", { action: "pause" });
+    assert.equal((await paused).presentation.paused, true);
+    p.disconnect();
+    const q = await connect(url);
+    clients.push(q);
+    const state = snapshot(q);
+    await cmd(q, "join", { code: room.code, token: seat.token });
+    assert.equal((await state).presentation.paused, true);
+    const ready = snapshotWhere(q, (s) => s.phase === "prompt");
+    await cmd(h, "tutorialControl", { action: "skip" });
+    assert.equal((await ready).phase, "prompt");
+  } finally {
+    clients.forEach((s) => s.disconnect());
+    await app.close();
+  }
+});
+
+function snapshotWhere(socket, predicate) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off("state", listener);
+      reject(Error("Expected room snapshot not received"));
+    }, 3000);
+    function listener(state) {
+      if (predicate(state)) {
+        clearTimeout(timer);
+        socket.off("state", listener);
+        resolve(state);
+      }
+    }
+    socket.on("state", listener);
+  });
+}

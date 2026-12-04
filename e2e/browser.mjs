@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { createApp } from "../src/server.js";
+import promptPack from "../data/prompts.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -229,9 +230,72 @@ try {
   // must already be gone, rather than relying on that event for audio cleanup.
   assert.equal(await guest.evaluate(() => window.tutorialFramesWhenHidden), 0);
   assert.equal(await guest.locator("#tutorial-frame-slot iframe").count(), 0);
-  // Each browser receives its own socket snapshot; the guest closing is not
-  // a barrier for the host's UI update.
+  const roomHost = host.frameLocator("#round-tutorial-slot iframe");
+  const roomPhone = phone.frameLocator("#round-tutorial-slot iframe");
+  await roomHost.locator(".slide-welcome").waitFor();
+  await roomPhone.locator(".slide-welcome").waitFor();
+  assert.equal(room.phase, "tutorial");
+  await roomHost.getByRole("button", { name: "Pause", exact: true }).click();
+  await roomHost.getByRole("button", { name: "Play", exact: true }).waitFor();
+  assert.equal(room.presentation.paused, true);
+  assert.equal(room.deadline, null);
+  await roomHost.locator('[data-slide="4"]').click();
+  await roomHost.locator(".slide-prompt").waitFor();
+  await roomPhone.locator(".slide-prompt").waitFor();
+  assert.equal(room.presentation.position, 60.14);
+  assert.equal(await roomPhone.locator("#seek").isDisabled(), true);
+  assert.equal(await roomPhone.locator("#play").isVisible(), false);
+  assert.equal(
+    await roomPhone.locator("#narration").evaluate((a) => a.muted),
+    true,
+  );
+  const denied = await phone.evaluate(() =>
+    socket.emitWithAck("command", {
+      type: "tutorialControl",
+      data: { action: "skip" },
+    }),
+  );
+  assert.equal(denied.error, "hostOnly");
+  await roomHost.getByRole("button", { name: "Play", exact: true }).click();
+  await roomHost.getByRole("button", { name: "Pause", exact: true }).waitFor();
+  await roomHost.getByRole("button", { name: "Pause", exact: true }).click();
+  await roomHost.getByRole("button", { name: "Play", exact: true }).waitFor();
+  const pausedPosition = room.presentation.position;
+  await host.evaluate(
+    () =>
+      (window.originalRoomTutorial = document.querySelector(
+        "#round-tutorial-slot iframe",
+      )),
+  );
+  await phone.reload();
+  await roomPhone.locator(".slide-prompt").waitFor();
+  assert.equal(room.presentation.position, pausedPosition);
+  assert.equal(
+    await host.evaluate(
+      () =>
+        window.originalRoomTutorial ===
+        document.querySelector("#round-tutorial-slot iframe"),
+    ),
+    true,
+  );
+  await host.screenshot({
+    path: "artifacts/tutorial-shared.png",
+    fullPage: true,
+  });
+  await host.locator("#skip-room-tutorial").click();
   await host.locator("[data-prompt]").first().waitFor();
+  assert.equal(room.phase, "prompt");
+  assert(room.deadline - Date.now() > 29000);
+  // Ensure this fixture offers the special card, while keeping the configured count.
+  const special = promptPack.find((p) => p.type === "special");
+  room.choices = [
+    ...room.choices
+      .filter((p) => p.type !== "special")
+      .slice(0, room.settings.promptCount - 1),
+    { ...special, fills: [] },
+  ];
+  app.game.emit(room);
+  await host.locator('[data-prompt="random-bullshit-go"]').waitFor();
   assert.equal(await host.locator("#open-tutorial").isVisible(), false);
   await host.screenshot({
     path: "artifacts/whatdaduck-prompts.png",
@@ -251,7 +315,8 @@ try {
     .waitFor();
   assert.equal(await names.first().inputValue(), "Player Zwei");
   app.game.leave(room, visitor2.id);
-  await promptForm.locator("button").click();
+  assert.equal(await host.locator(".special-card video").count(), 0);
+  await host.locator('[data-prompt="random-bullshit-go"] button').click();
   await host.locator(".special-card video").waitFor();
   assert.equal(room.phase, "cutscene");
   assert.equal(
@@ -404,6 +469,22 @@ try {
     path: "artifacts/whatdaduck-result.png",
     fullPage: true,
   });
+  // Round two skips the tutorial. A normal card goes straight to submissions.
+  await host
+    .locator("#judge-choice")
+    .selectOption(room.players.find((p) => p.name === "Player Zwei").id);
+  await host.locator("#start").click();
+  await phone.locator("[data-prompt]").first().waitFor();
+  assert.equal(room.phase, "prompt");
+  assert.equal(room.round, 2);
+  assert.equal(await host.locator("#round-tutorial-slot iframe").count(), 0);
+  await phone
+    .locator("[data-prompt]:not(.special-prompt) button")
+    .first()
+    .click();
+  await host.locator("#meme-url").waitFor();
+  assert.equal(room.phase, "submit");
+  assert.equal(await host.locator(".special-card video").count(), 0);
   await phone.locator("#leave").click();
   await phone.locator("#name").waitFor();
   assert.equal(
