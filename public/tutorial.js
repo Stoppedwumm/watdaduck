@@ -6,13 +6,20 @@ const sharedMode = new URLSearchParams(location.search).get("sync") === "1";
 let roomSync = null,
   roomHost = false,
   soundOverride = null,
-  requestedPlaying = false;
+  requestedPlaying = false,
+  roomAutoplay = false,
+  localPlayback = false,
+  playAttempt = 0;
 const text = {
   en: {
     skip: "Skip tutorial",
     sharedSkip: "Skip for everyone",
     controlled: "The host controls this shared tutorial",
-    enableSound: "Enable sound",
+    enableSound: "Enable sound / play",
+    watchTv: "Eyes on the big screen.",
+    watchTvText:
+      "TV mode is on. The tutorial plays automatically on the host screen.",
+    playHere: "Play on this device",
     mute: "Mute",
     play: "Play",
     start: "Start tutorial",
@@ -41,7 +48,11 @@ const text = {
     skip: "Anleitung überspringen",
     sharedSkip: "Für alle überspringen",
     controlled: "Der Host steuert diese gemeinsame Anleitung",
-    enableSound: "Ton aktivieren",
+    enableSound: "Ton / Wiedergabe aktivieren",
+    watchTv: "Augen auf den großen Bildschirm.",
+    watchTvText:
+      "Der TV-Modus ist an. Die Anleitung startet automatisch auf dem Host-Bildschirm.",
+    playHere: "Auf diesem Gerät abspielen",
     mute: "Stumm",
     play: "Abspielen",
     start: "Anleitung starten",
@@ -157,7 +168,10 @@ function renderSlide(next) {
   $("#counter").textContent = `${index + 1} / ${data.slides.length}`;
   $("#previous").disabled = index === 0 || (sharedMode && !roomHost);
   $("#next").disabled =
-    index === data.slides.length - 1 || (sharedMode && !roomHost);
+    index === data.slides.length - 1 ||
+    (sharedMode &&
+      (!roomHost ||
+        (roomSync && data.slides[index + 1]?.at >= roomSync.duration)));
   $("#done").hidden = sharedMode || index !== data.slides.length - 1;
   for (const [i, button] of [...$("#chapters").children].entries()) {
     button.setAttribute("aria-current", i === index ? "step" : "false");
@@ -184,7 +198,7 @@ function update() {
 }
 function seek(time) {
   if (sharedMode) {
-    requestControl("seek", time);
+    requestControl("seek", Math.min(time, roomSync?.duration || data.duration));
     return;
   }
   const value = Math.max(0, Math.min(time, data.duration));
@@ -306,6 +320,15 @@ function requestControl(action, position) {
   );
 }
 function configureSharedControls() {
+  const waiting = !roomAutoplay && !localPlayback;
+  document.body.classList.toggle("tv-waiting", waiting);
+  $("#tv-waiting").hidden = !waiting;
+  $("#tv-title").textContent = text.watchTv;
+  $("#tv-note").textContent = text.watchTvText;
+  $("#play-here").textContent = text.playHere;
+  const limit = roomSync?.duration || data.duration;
+  $("#seek").max = String(limit);
+  $("#duration").textContent = format(Math.ceil(limit));
   $("#exit").textContent = roomHost ? text.sharedSkip : text.controlled;
   $("#exit").disabled = !roomHost;
   $("#play").hidden = !roomHost;
@@ -315,45 +338,73 @@ function configureSharedControls() {
   $("#reading-note").textContent = text.controlled;
   $("#done").hidden = true;
   $("#sound").hidden = false;
-  $("#sound").textContent = audio.muted ? text.enableSound : text.mute;
-  for (const button of $("#chapters").children) button.disabled = !roomHost;
+  $("#sound").textContent =
+    audio.muted || (audio.paused && !roomSync?.paused)
+      ? text.enableSound
+      : text.mute;
+  for (const button of $("#chapters").children)
+    button.disabled =
+      !roomHost || data.slides[Number(button.dataset.slide)].at >= limit;
   $("#previous").disabled = index <= 0 || !roomHost;
-  $("#next").disabled = index >= data.slides.length - 1 || !roomHost;
+  $("#next").disabled =
+    index >= data.slides.length - 1 ||
+    !roomHost ||
+    data.slides[index + 1]?.at >= limit;
 }
 function synchronizeMedia(force = false) {
   if (!roomSync || !data || closed) return;
   const target = sharedTime(roomSync);
-  if (
-    audio.readyState > 0 &&
-    (force || Math.abs(audio.currentTime - target) > 0.6)
-  ) {
+  const mediaTarget =
+    audio.loop && audio.duration > 0
+      ? target % audio.duration
+      : Math.min(target, Math.max(0, audio.duration - 0.01));
+  const drift = Math.abs(audio.currentTime - mediaTarget);
+  if (audio.readyState > 0 && (drift > 0.6 || (force && drift > 0.05))) {
     try {
-      audio.currentTime = Math.min(target, Math.max(0, audio.duration - 0.01));
+      audio.currentTime = mediaTarget;
     } catch {}
   }
-  if (roomSync.paused) {
+  if (roomSync.paused || (!roomAutoplay && !localPlayback)) {
+    playAttempt++;
     audio.pause();
     requestedPlaying = false;
   } else if (!requestedPlaying || force) {
     requestedPlaying = true;
-    audio.play().catch(() => {
-      audio.muted = true;
-      $("#sound").textContent = text.enableSound;
-      audio.play().catch(() => {
-        $("#reading-note").textContent = text.error;
-      });
+    const attempt = ++playAttempt;
+    audio.play().catch((error) => {
+      if (
+        attempt !== playAttempt ||
+        roomSync.paused ||
+        (!roomAutoplay && !localPlayback)
+      )
+        return;
+      if (error.name === "AbortError") {
+        requestedPlaying = false;
+        return;
+      }
+      if (error.name === "NotAllowedError") {
+        audio.muted = true;
+        $("#sound").textContent = text.enableSound;
+        audio.play().catch(() => {
+          $("#reading-note").textContent = text.error;
+        });
+      } else $("#reading-note").textContent = text.error;
     });
   }
   update();
 }
+$("#play-here").onclick = () => {
+  localPlayback = true;
+  soundOverride = false;
+  audio.muted = false;
+  configureSharedControls();
+  synchronizeMedia(true);
+};
 $("#sound").onclick = () => {
-  soundOverride = !audio.muted;
+  soundOverride = audio.paused && !roomSync?.paused ? false : !audio.muted;
   audio.muted = soundOverride;
   $("#sound").textContent = audio.muted ? text.enableSound : text.mute;
-  if (roomSync && !roomSync.paused)
-    audio.play().catch(() => {
-      $("#reading-note").textContent = text.error;
-    });
+  if (roomSync && !roomSync.paused) synchronizeMedia(true);
 };
 window.addEventListener("message", (event) => {
   if (
@@ -375,8 +426,9 @@ window.addEventListener("message", (event) => {
     return;
   roomSync = p;
   roomHost = event.data.host === true;
-  audio.muted =
-    soundOverride === null ? event.data.muted === true : soundOverride;
+  roomAutoplay = event.data.autoplay === true;
+  audio.loop = data.duration < 15;
+  audio.muted = soundOverride === null ? false : soundOverride;
   configureSharedControls();
   synchronizeMedia(true);
 });

@@ -233,7 +233,23 @@ try {
   const roomHost = host.frameLocator("#round-tutorial-slot iframe");
   const roomPhone = phone.frameLocator("#round-tutorial-slot iframe");
   await roomHost.locator(".slide-welcome").waitFor();
-  await roomPhone.locator(".slide-welcome").waitFor();
+  await roomPhone.locator("#tv-waiting").waitFor();
+  await host.waitForFunction(() => {
+    const audio = document
+      .querySelector("#round-tutorial-slot iframe")
+      ?.contentDocument?.querySelector("audio");
+    return audio && !audio.paused && audio.currentTime > 0;
+  });
+  if (await roomHost.locator("#narration").evaluate((a) => a.muted))
+    await roomHost.locator("#sound").click();
+  assert.equal(
+    await roomHost.locator("#narration").evaluate((a) => a.muted),
+    false,
+  );
+  assert.equal(
+    await roomPhone.locator("#narration").evaluate((a) => a.paused),
+    true,
+  );
   assert.equal(room.phase, "tutorial");
   await roomHost.getByRole("button", { name: "Pause", exact: true }).click();
   await roomHost.getByRole("button", { name: "Play", exact: true }).waitFor();
@@ -241,12 +257,14 @@ try {
   assert.equal(room.deadline, null);
   await roomHost.locator('[data-slide="4"]').click();
   await roomHost.locator(".slide-prompt").waitFor();
+  assert.equal(await roomPhone.locator(".slide-prompt").isVisible(), false);
+  await roomPhone.locator("#play-here").click();
   await roomPhone.locator(".slide-prompt").waitFor();
   assert.equal(room.presentation.position, 60.14);
   assert.equal(await roomPhone.locator("#seek").isDisabled(), true);
   assert.equal(await roomPhone.locator("#play").isVisible(), false);
   assert.equal(
-    await roomPhone.locator("#narration").evaluate((a) => a.muted),
+    await roomPhone.locator("#narration").evaluate((a) => a.paused),
     true,
   );
   const denied = await phone.evaluate(() =>
@@ -256,8 +274,38 @@ try {
     }),
   );
   assert.equal(denied.error, "hostOnly");
+  // A normal seek interruption must not be treated as an autoplay denial.
+  await roomHost.locator("#narration").evaluate((audio) => {
+    const play = audio.play.bind(audio);
+    let interrupted = false;
+    audio.play = () => {
+      if (!interrupted) {
+        interrupted = true;
+        setTimeout(
+          () => (audio.dataset.mutedAfterAbort = String(audio.muted)),
+          0,
+        );
+        return Promise.reject(
+          new DOMException("Injected seek interruption", "AbortError"),
+        );
+      }
+      return play();
+    };
+  });
   await roomHost.getByRole("button", { name: "Play", exact: true }).click();
   await roomHost.getByRole("button", { name: "Pause", exact: true }).waitFor();
+  await host.waitForFunction(() => {
+    const a = document
+      .querySelector("#round-tutorial-slot iframe")
+      ?.contentDocument?.querySelector("audio");
+    return a?.dataset.mutedAfterAbort === "false" && !a.paused;
+  });
+  await phone.waitForFunction(
+    () =>
+      !document
+        .querySelector("#round-tutorial-slot iframe")
+        ?.contentDocument?.querySelector("audio")?.paused,
+  );
   await roomHost.getByRole("button", { name: "Pause", exact: true }).click();
   await roomHost.getByRole("button", { name: "Play", exact: true }).waitFor();
   const pausedPosition = room.presentation.position;
@@ -268,6 +316,12 @@ try {
       )),
   );
   await phone.reload();
+  await roomPhone.locator("#tv-waiting").waitFor();
+  assert.equal(
+    await roomPhone.locator("#narration").evaluate((a) => a.paused),
+    true,
+  );
+  await roomPhone.locator("#play-here").click();
   await roomPhone.locator(".slide-prompt").waitFor();
   assert.equal(room.presentation.position, pausedPosition);
   assert.equal(
@@ -493,6 +547,83 @@ try {
     ),
     true,
   );
+  // A spectator host is still the TV. With TV mode off all devices autoplay.
+  for (const tvMode of [true, false]) {
+    const ctxs = await Promise.all(
+      [0, 1, 2].map(() => browser.newContext({ locale: "en-GB" })),
+    );
+    try {
+      const pages = await Promise.all(ctxs.map((c) => c.newPage()));
+      for (const p of pages) p.on("pageerror", (e) => errors.push(e.message));
+      const [tv, a, b] = pages;
+      await tv.goto(url);
+      await tv.locator("#name").fill(`TV Host ${tvMode}`);
+      await tv.locator("#create").click();
+      await tv.locator("#invite").waitFor();
+      const tvRoom = [...app.game.rooms.values()].find(
+        (r) => r.players[0].name === `TV Host ${tvMode}`,
+      );
+      for (const [i, p] of [a, b].entries()) {
+        await p.goto(`${url}/?room=${tvRoom.code}`);
+        await p.locator("#name").fill(`TV Player ${i}`);
+        await p.locator("#join").click();
+        await p.locator("#leave").waitFor();
+      }
+      await tv.locator("summary").click();
+      await tv.locator('[name="hostViewOnly"]').check();
+      await tv.locator('[name="tvMode"]').setChecked(tvMode);
+      await tv.locator('[name="maxPlaySeconds"]').fill("15");
+      await tv.locator("#settings-form button").click();
+      await tv.locator("#start").click();
+      const presentation = tv.frameLocator("#round-tutorial-slot iframe");
+      await presentation.locator(".slide-welcome").waitFor();
+      assert.equal(tvRoom.presentation.duration, 15);
+      assert.equal(
+        await presentation.locator("#seek").getAttribute("max"),
+        "15",
+      );
+      assert.equal(
+        await presentation.locator('[data-slide="2"]').isDisabled(),
+        true,
+      );
+      await tv.waitForFunction(() => {
+        const a = document
+          .querySelector("#round-tutorial-slot iframe")
+          ?.contentDocument?.querySelector("audio");
+        return a && !a.paused && a.currentTime > 0;
+      });
+      assert.equal(
+        await presentation.locator("#tv-waiting").isVisible(),
+        false,
+      );
+      for (const p of [a, b]) {
+        const f = p.frameLocator("#round-tutorial-slot iframe");
+        if (tvMode) {
+          await f.locator("#tv-waiting").waitFor();
+          assert.equal(
+            await f.locator("#narration").evaluate((a) => a.paused),
+            true,
+          );
+        } else {
+          await f.locator(".slide-welcome").waitFor();
+          await p.waitForFunction(() => {
+            const a = document
+              .querySelector("#round-tutorial-slot iframe")
+              ?.contentDocument?.querySelector("audio");
+            return a && !a.paused && a.currentTime > 0;
+          });
+        }
+      }
+      tvRoom.deadline = Date.now() - 1;
+      app.game.tick();
+      assert.equal(tvRoom.phase, "prompt");
+      await tv
+        .locator("#round-tutorial-slot iframe")
+        .waitFor({ state: "detached" });
+    } finally {
+      await Promise.all(ctxs.map((c) => c.close()));
+    }
+  }
   assert.deepEqual(errors, []);
   console.log(
     "Browser smoke passed: EN/DE, host settings, prompt, submit, TV mode, 15s looping, refresh/rejoin, local playback, vote, result, leave; no page errors.",
