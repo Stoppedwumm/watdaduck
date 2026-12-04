@@ -424,3 +424,23 @@ test("tutorial can be disabled or skipped for the whole room", () => {
   assert.equal(b.r.phase, "prompt");
   assert.equal(b.r.deadline - b.game.clock(), 30000);
 });
+
+test("shared tutorial respects maximum playback time and gets a fresh prompt timer", () => {
+  for (const maxPlaySeconds of [15, 30, 90, 600]) {
+    const { game, r, host, advance } = fixture({
+      showTutorial: true,
+      maxPlaySeconds,
+    });
+    game.start(r, host.id);
+    const expected = Math.min(maxPlaySeconds, 89.939592);
+    assert.equal(r.presentation.duration, expected);
+    assert.equal(r.deadline - game.clock(), Math.ceil(expected * 1000));
+    advance(Math.ceil(expected * 1000) - 1);
+    game.tick();
+    assert.equal(r.phase, "tutorial");
+    advance(1);
+    game.tick();
+    assert.equal(r.phase, "prompt");
+    assert.equal(r.deadline - game.clock(), 30000);
+  }
+});

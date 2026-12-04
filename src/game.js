@@ -232,9 +232,12 @@ export class Game {
         position: 0,
         startedAt: this.clock(),
         paused: false,
-        duration: tutorial.duration,
+        duration: Math.min(
+          r.settings.maxPlaySeconds,
+          Math.max(15, tutorial.duration),
+        ),
       };
-      r.deadline = this.clock() + Math.ceil(tutorial.duration * 1000);
+      r.deadline = this.clock() + Math.ceil(r.presentation.duration * 1000);
       this.emit(r);
     } else this.beginPrompt(r);
   }

@@ -980,7 +980,7 @@ function syncTutorialFrame() {
       type: "whatdaduck-tutorial-sync",
       playback: { ...state.presentation, clockOffset },
       host: isHost(),
-      muted: state.settings.tvMode && !isHost(),
+      autoplay: !state.settings.tvMode || isHost(),
     },
     location.origin,
   );
